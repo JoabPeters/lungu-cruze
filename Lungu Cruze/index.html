@@ -6,7 +6,7 @@ body{margin:0;overflow:hidden;touch-action:none;overscroll-behavior:none;user-se
 #chat{position:fixed;left:8px;bottom:8px;width:min(320px,60vw);color:#fff;font-size:13px}
 #log{max-height:140px;overflow:hidden;text-shadow:0 0 3px #000}
 #msg{width:100%;box-sizing:border-box;padding:6px;border-radius:6px;border:0}
-#join{position:fixed;inset:0;background:#000b;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:#fff;text-align:center}
+#join{position:fixed;left:0;top:0;bottom:0;width:min(330px,100vw);box-sizing:border-box;padding:12px;overflow:auto;background:linear-gradient(90deg,#000d 75%,#0000);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:#fff;text-align:center}#join h1{margin:0;font-size:34px;letter-spacing:4px;background:linear-gradient(#ffe27a,#f5a000);-webkit-background-clip:text;background-clip:text;color:transparent}#join .tag{font-size:12px;opacity:.8;margin:0 0 6px}
 #join input,#join button,#join select{padding:8px;font-size:15px;border-radius:8px;border:0}
 #go{background:#10ac84;color:#fff;font-weight:bold;padding:10px 30px}
 #joy{position:fixed;right:30px;bottom:50px;width:110px;height:110px;border-radius:50%;background:#fff3;touch-action:none;display:none}
@@ -15,13 +15,14 @@ body{margin:0;overflow:hidden;touch-action:none;overscroll-behavior:none;user-se
 #act{position:fixed;left:50%;bottom:150px;transform:translateX(-50%);padding:12px 22px;border:0;border-radius:10px;background:#f5c518;font-weight:bold;font-size:16px;display:none}
 #q{position:fixed;right:30px;bottom:180px;padding:10px 16px;border:0;border-radius:10px;background:#8e44ad;color:#fff;font-weight:bold;display:none}
 </style></head><body>
-<div id="join"><h1>Lungu Cruze</h1>
+<div id="join"><h1>LUNGU CRUZE</h1><p class="tag">Open-world multiplayer · drag the scene to turn your character</p>
 <input id="name" maxlength="16" placeholder="Your name">
 <div>Skin <select id="sk"><option value=0>Brown</option><option value=1>Dark</option><option value=2>Deep</option><option value=3>Light brown</option></select>
 Hair <select id="hr"><option value=0>Bald</option><option value=1>Short</option><option value=2>Fila cap</option><option value=3>Afro</option></select></div>
 <div>Outfit <select id="of"><option value=0>T-shirt</option><option value=1>Agbada</option><option value=2>Hoodie</option><option value=3>Naija jersey</option></select>
 Colour <input id="col" type="color" value="#ff8800" style="padding:0;height:34px"></div>
 <div>Power <select id="pw"><option value="juju">Juju (spirit powers)</option><option value="money">Money (rich life)</option></select></div>
+<div>Graphics <select id="gq"><option value="0">Low</option><option value="1">Medium</option><option value="2">High</option></select></div>
 <button id="go">Play</button>
 <small>WASD / joystick move · Shift run · drag to look · E drive/buy car/enter shops · Q power · Enter chat</small></div>
 <div id="hud"></div><button id="act"></button><button id="q"></button><div id="joy"><div id="knob"></div></div>
@@ -32,7 +33,7 @@ const $=id=>document.getElementById(id),T=THREE,M=c=>new T.MeshLambertMaterial({
 const scene=new T.Scene();scene.background=new T.Color(0x87ceeb);scene.fog=new T.Fog(0x87ceeb,80,260);
 const cam=new T.PerspectiveCamera(65,innerWidth/innerHeight,.1,400);
 const R=new T.WebGLRenderer({antialias:true});R.setSize(innerWidth,innerHeight);R.setPixelRatio(Math.min(devicePixelRatio,1.5));document.body.appendChild(R.domElement);
-addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();R.setSize(innerWidth,innerHeight)});
+addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();R.setSize(innerWidth,innerHeight);if(!me.mesh)titleView()});
 scene.add(new T.HemisphereLight(0xffffff,0x556655,.9));
 const sun=new T.DirectionalLight(0xffffff,.6);sun.position.set(50,100,30);scene.add(sun);
 const mk=(geo,c,x,y,z,p=scene)=>{const m=new T.Mesh(geo,M(c));m.position.set(x,y,z);p.add(m);return m};
@@ -104,6 +105,18 @@ function makeCar(col,kind=0){
   return g;
 }
 
+// ---- title screen / lobby preview + graphics quality ----
+let prev=null,titleT=0,qual=0,slow=0;
+const look=()=>(+$('sk').value)|(+$('hr').value<<2)|(+$('of').value<<4),colr=()=>parseInt($('col').value.slice(1),16);
+function updatePrev(){const r=prev?prev.rotation.y:0;if(prev)scene.remove(prev);prev=makeChar(colr(),look(),$('pw').value);prev.rotation.y=r;scene.add(prev)}
+function setQ(q){qual=q;$('gq').value=q;R.setPixelRatio([1,1.25,Math.min(devicePixelRatio,2)][q]);R.setSize(innerWidth,innerHeight);
+  scene.fog.far=[150,220,300][q];cam.far=[200,300,400][q];cam.updateProjectionMatrix();try{localStorage.setItem('lc_q',q)}catch(e){}}
+['sk','hr','of','col','pw'].forEach(i=>$(i).addEventListener('input',updatePrev));
+$('gq').addEventListener('input',()=>setQ(+$('gq').value));
+function titleView(){cam.setViewOffset(innerWidth,innerHeight,innerWidth>600?-150:0,0,innerWidth,innerHeight)}
+let sq=null;try{sq=localStorage.getItem('lc_q')}catch(e){}
+setQ(sq!==null?+sq:('ontouchstart' in window?0:1));updatePrev();titleView();
+
 // ---- network ----
 let ws,me={id:0,x:0,z:5,ry:0,h:0,sp:0,v:0,in:-1,mesh:null},others={},cars={},yaw=0,pitch=.35,keys={},jx=0,jz=0;
 const send=o=>ws&&ws.readyState===1&&ws.send(JSON.stringify(o));
@@ -167,6 +180,7 @@ let drag=null;
 R.domElement.addEventListener('pointerdown',e=>drag={x:e.clientX,y:e.clientY});
 addEventListener('pointerup',()=>drag=null);
 addEventListener('pointermove',e=>{if(!drag)return;
+  if(!me.mesh){if(prev)prev.rotation.y+=(e.clientX-drag.x)*.012;drag={x:e.clientX,y:e.clientY};return}
   yaw-=(e.clientX-drag.x)*.005;pitch=Math.max(.05,Math.min(1.2,pitch+(e.clientY-drag.y)*.004));drag={x:e.clientX,y:e.clientY}});
 const joy=$('joy'),knob=$('knob');let jd=false;
 if('ontouchstart' in window)joy.style.display='block';
@@ -191,6 +205,8 @@ let last=performance.now(),ph=0,tsend=0;const cl=v=>Math.max(-1,Math.min(1,v));
 function loop(now){
   requestAnimationFrame(loop);
   const dt=Math.min(.05,(now-last)/1000);last=now;
+  if(me.mesh&&dt>.034)slow+=dt;else slow=Math.max(0,slow-dt*.5);
+  if(slow>4&&qual>0){setQ(qual-1);slow=0;log('Graphics lowered to keep the game smooth')}
   if(me.mesh){
     let ix=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+jx;
     let iz=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0)+jz;
@@ -219,6 +235,9 @@ function loop(now){
     cam.lookAt(me.x,2,me.z);
     if(now-tsend>100){tsend=now;send({t:'m',x:+me.x.toFixed(2),z:+me.z.toFixed(2),ry:+me.ry.toFixed(2)})}
     const a=nearest();$('act').style.display=a?'block':'none';if(a)$('act').textContent=(innerWidth>700?'[E] ':'')+a.s;
+  }else{
+    titleT+=dt*.12;cam.position.set(Math.sin(titleT)*13,3.4,Math.cos(titleT)*13);cam.lookAt(0,1.7,0);
+    if(prev&&!drag)prev.rotation.y+=dt*.5;
   }
   for(const id in others){
     const o=others[id],m=o.mesh,dx=o.x-m.position.x,dz=o.z-m.position.z,mv=Math.hypot(dx,dz)>.05;
@@ -236,7 +255,7 @@ requestAnimationFrame(loop);
 $('go').onclick=()=>{
   const n=$('name').value.trim()||'Player',color=parseInt($('col').value.slice(1),16);
   const look=(+$('sk').value)|(+$('hr').value<<2)|(+$('of').value<<4);
-  $('join').style.display='none';
+  $('join').style.display='none';if(prev){scene.remove(prev);prev=null}cam.clearViewOffset();
   if('ontouchstart' in window)document.documentElement.requestFullscreen?.().then(()=>screen.orientation?.lock?.('landscape')).catch(()=>{});
   me.mesh=makeChar(color,look,$('pw').value);me.mesh.add(tag(n));scene.add(me.mesh);
   me.x=(Math.random()-.5)*20;me.z=(Math.random()-.5)*20;

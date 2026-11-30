@@ -14,9 +14,18 @@ const srv = http.createServer((q, r) => {
     r.writeHead(200, { 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream' }); r.end(d);
   });
 });
-const wss = new WebSocketServer({ server: srv });
+const wss = new WebSocketServer({ server: srv, maxPayload: 2048 });
 
-const MAX = 100, LIM = 20000, VIEW = 150;
+const MAX = 100, B = 300, VIEW = 150;
+// City layout must match the client (same seeded generator) so the server can validate door teleports.
+const shops = [];
+{ let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let gx = -B + 40; gx < B - 20; gx += 50) for (let gz = -B + 40; gz < B - 20; gz += 50) {
+    if (Math.abs(gx) < 30 && Math.abs(gz) < 30) continue;
+    rnd(); const d = 20 + rnd() * 12; rnd(); rnd();
+    if (rnd() < 0.4) shops.push({ dx: gx, dz: gz + d / 2 + 2.5, ix: 1000 + shops.length * 200, iz: 1000 });
+  } }
+const ipCount = new Map();
 const players = new Map(), cars = [];
 let nextId = 1;
 const CC = [0xf5c518, 0xd63031, 0x0984e3, 0xffffff, 0x2d3436, 0x00b894];
@@ -28,34 +37,47 @@ for (let i = 0; i < 15; i++) cars.push({ id: i + 1, x: -235 + 50 * ((i * 7) % 10
 
 const tell = (x, z, r, msg) => { for (const o of players.values()) if (Math.hypot(o.x - x, o.z - z) < r) o.ws.send(JSON.stringify(msg)); };
 
-wss.on('connection', ws => {
-  if (players.size >= MAX) { ws.close(); return; }
-  const p = { id: nextId++, n: 'Player', c: 0xff8800, l: 0, w: 'juju', cash: 500, cdUntil: 0, invUntil: 0, x: 0, z: 0, ry: 0, v: 0, t: Date.now(), has: false, ct: 0, ws };
+wss.on('connection', (ws, req) => {
+  const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+  if (players.size >= MAX || (ipCount.get(ip) || 0) >= 5) { ws.close(); return; }
+  ipCount.set(ip, (ipCount.get(ip) || 0) + 1);
+  ws.alive = true; ws.on('pong', () => { ws.alive = true; });
+  const p = { id: nextId++, n: 'Player', c: 0xff8800, l: 0, w: 'juju', cash: 500, cdUntil: 0, invUntil: 0, x: 0, z: 0, ry: 0, v: 0, in: -1, t: Date.now(), has: false, ct: 0, ws };
   const myCar = () => cars.find(c => c.id === p.v);
 
   ws.on('message', d => {
     let m; try { m = JSON.parse(d); } catch { return; }
     const now = Date.now(), joined = players.has(p.id);
     if (m.t === 'join' && !joined) {
-      p.n = String(m.name || 'Player').slice(0, 16);
+      p.n = String(m.name || 'Player').replace(/[\u0000-\u001f<>]/g, '').slice(0, 16) || 'Player';
       p.c = (m.c >>> 0) & 0xffffff; p.l = (m.l >>> 0) & 63; p.w = m.w === 'money' ? 'money' : 'juju';
       players.set(p.id, p);
       ws.send(JSON.stringify({ t: 'hi', id: p.id }));
     } else if (!joined) return;
     else if (m.t === 'm') {
       const x = +m.x, z = +m.z, ry = +m.ry, c = myCar();
-      if (![x, z, ry].every(Number.isFinite) || Math.abs(x) > LIM || Math.abs(z) > LIM) return;
+      if (![x, z, ry].every(Number.isFinite)) return;
+      if (p.in >= 0 ? Math.hypot(x - shops[p.in].ix, z - shops[p.in].iz) > 10 : Math.abs(x) > B || Math.abs(z) > B) return;
       const dt = Math.max(0.05, (now - p.t) / 1000);
       if (p.has && Math.hypot(x - p.x, z - p.z) > (c ? c.mx * 1.25 : 14) * dt + 1) return; // too fast
       p.x = x; p.z = z; p.ry = ry; p.t = now; p.has = true;
       if (c) { c.x = x; c.z = z; c.ry = ry; }
-    } else if (m.t === 'tp') {
+    } else if (m.t === 'tp') { // only valid at a shop door (to go in) or the interior exit mat (to come out)
       const x = +m.x, z = +m.z;
-      if (p.v || ![x, z].every(Number.isFinite) || Math.abs(x) > LIM || Math.abs(z) > LIM) return;
+      if (p.v || ![x, z].every(Number.isFinite)) return;
+      if (p.in < 0) {
+        const k = shops.findIndex(s => Math.hypot(s.dx - p.x, s.dz - p.z) < 4);
+        if (k < 0 || Math.hypot(x - shops[k].ix, z - (shops[k].iz + 5.5)) > 1) return;
+        p.in = k;
+      } else {
+        const s = shops[p.in];
+        if (Math.hypot(p.x - s.ix, p.z - (s.iz + 6.8)) > 4 || Math.hypot(x - s.dx, z - s.dz) > 1) return;
+        p.in = -1;
+      }
       p.x = x; p.z = z; p.t = now; p.has = true;
     } else if (m.t === 'enter') {
       const c = cars.find(c => c.id === m.id);
-      if (p.v || !c || c.d || (c.price && c.owner !== p.id) || Math.hypot(c.x - p.x, c.z - p.z) > 7) return;
+      if (p.v || p.in >= 0 || !c || c.d || (c.price && c.owner !== p.id) || Math.hypot(c.x - p.x, c.z - p.z) > 7) return;
       c.d = p.id; p.v = c.id;
       ws.send(JSON.stringify({ t: 'v', id: c.id }));
     } else if (m.t === 'buy') {
@@ -89,9 +111,11 @@ wss.on('connection', ws => {
     const c = myCar(); if (c) c.d = 0;
     for (const k of cars) if (k.owner === p.id) k.owner = 0;
     players.delete(p.id);
+    ipCount.set(ip, Math.max(0, (ipCount.get(ip) || 1) - 1));
   });
 });
 
+setInterval(() => { for (const ws of wss.clients) { if (!ws.alive) { ws.terminate(); continue; } ws.alive = false; ws.ping(); } }, 30000);
 setInterval(() => { for (const p of players.values()) p.cash += p.w === 'money' ? 15 : 5; }, 5000);
 
 setInterval(() => {
