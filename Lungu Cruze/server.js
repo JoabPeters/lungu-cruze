@@ -1,11 +1,14 @@
 const http = require('http'), fs = require('fs'), path = require('path');
 const { WebSocketServer } = require('ws');
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png' };
-const pub = path.join(__dirname, 'public');
+// Works whether the files sit in a public/ folder or all together next to server.js
+const FLAT = !fs.existsSync(path.join(__dirname, 'public'));
+const pub = FLAT ? __dirname : path.join(__dirname, 'public');
+const OK = new Set(['/index.html', '/manifest.json', '/sw.js', '/icon-192.png', '/icon-512.png']);
 const srv = http.createServer((q, r) => {
   let u = decodeURIComponent(q.url.split('?')[0]); if (u === '/') u = '/index.html';
   const f = path.join(pub, path.normalize(u));
-  if (!f.startsWith(pub)) { r.writeHead(403); return r.end(); }
+  if (!f.startsWith(pub) || (FLAT && !OK.has(u))) { r.writeHead(404); return r.end('Not found'); }
   fs.readFile(f, (e, d) => {
     if (e) { r.writeHead(404); return r.end('Not found'); }
     r.writeHead(200, { 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream' }); r.end(d);
