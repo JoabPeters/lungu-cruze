@@ -67,3 +67,15 @@ Implement configurable follow camera zoom:
 - Do not claim features are tested unless actually tested.
 - Preserve multiplayer server and existing game systems.
 - Provide low/medium/high quality settings for supported devices.
+
+
+## Confirmed Android test-device graphics report (2026-11-30)
+User supplied WebGL Report screenshots from the Itel A200+ running Chrome on Android 15:
+- WebGL 1: supported.
+- WebGL 2: supported.
+- Platform: Linux armv81; browser UA reports Android 10 (the browser-reported UA platform string may not reflect the Settings Android version).
+- Renderer: ANGLE (ARM, Mali-G57, OpenGL ES 3.2).
+- Antialiasing: available.
+- WebGL 2 context reports OpenGL ES 3.0.
+
+This confirms the phone can be used for both WebGL 1 compatibility and WebGL 2 mobile testing. Keep WebGL 1 fallback for the Windows 7 PC; test the phone with the actual renderer selected by the client. WebGL 2 availability does not by itself guarantee high frame rates or sufficient memory for large scenes. Start with the low mobile preset and benchmark real gameplay before raising quality. The foundation test lab reports whether its renderer is WebGL 1 or WebGL 2 in the status line.
