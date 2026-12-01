@@ -33,6 +33,19 @@ html,body{width:100%;height:100%;height:100dvh;min-height:0}
  #info{top:62px;max-width:calc(100vw - 16px)}
  #move{left:max(14px,env(safe-area-inset-left));bottom:max(18px,env(safe-area-inset-bottom))}
 }
+
+/* Always expose the analog stick on touch-first devices, including wide landscape viewports */
+@media (pointer:coarse), (hover:none) {
+ #move{display:block!important;z-index:50!important;pointer-events:auto!important}
+ #knob{display:block!important}
+}
+@media (orientation:landscape) and (pointer:coarse), (orientation:landscape) and (hover:none){
+ #move{left:max(16px,env(safe-area-inset-left))!important;bottom:max(14px,env(safe-area-inset-bottom))!important;width:clamp(104px,24vh,142px)!important;height:clamp(104px,24vh,142px)!important}
+ #knob{left:calc(50% - 21px)!important;top:calc(50% - 21px)!important}
+ #hint{left:calc(max(16px,env(safe-area-inset-left)) + 112px)!important;bottom:max(14px,env(safe-area-inset-bottom))!important;max-width:34vw!important}
+ #info{max-width:min(250px,34vw)!important}
+ #settings{right:max(10px,env(safe-area-inset-right))!important;left:auto!important;top:52px!important}
+}
 </style></head><body><div id="scene"></div><div id="orientation"><div class="card"><div style="font-size:32px">↻</div><h2>Rotate to landscape</h2><p>Lungu Cruze is designed for landscape phone gameplay. Rotate your phone sideways for the best view.</p><button id="rotateNow">Try landscape mode</button></div></div><div id="settings"><label>Look sensitivity <input id="lookSensitivity" type="range" min="50" max="150" value="100"></label></div>
 <div id="head" class="panel"><div id="title">LUNGU CRUZE · BUILDING LAB</div><div id="status">Initialising 3D…</div></div>
 <div id="info" class="panel">Explore the sample building. Approach the entrance, then use the interaction buttons. Try the elevator call button and floor selector. This is a mechanics prototype, not the finished city.</div>
@@ -81,5 +94,5 @@ requestAnimationFrame(animate);function resizeGame(){const w=Math.max(1,window.i
 })();
 
 // Phone-only landscape guidance. Tablets and desktops remain responsive and are never forced to rotate.
-const hasTouch=navigator.maxTouchPoints>0||('ontouchstart' in window);if(hasTouch)document.body.classList.add('touch-ui');const ua=navigator.userAgent;const isPhone=(/Android.*Mobile|iPhone|iPod/i.test(ua)&&hasTouch);const orient=document.getElementById('orientation');function orientationCheck(){const w=window.innerWidth||document.documentElement.clientWidth,h=window.innerHeight||document.documentElement.clientHeight;const landscape=w>=h;document.documentElement.classList.toggle('game-landscape',landscape);document.documentElement.classList.toggle('game-portrait',!landscape);if(isPhone&&!landscape){orient.style.display='flex';}else{orient.style.display='none';}}document.getElementById('rotateNow').addEventListener('click',async()=>{try{if(!document.fullscreenElement&&document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();if(screen.orientation&&screen.orientation.lock)await screen.orientation.lock('landscape');}catch(e){document.getElementById('info').textContent='Rotate your phone sideways to enter landscape gameplay.';}setTimeout(()=>{orientationCheck();if(window.dispatchEvent)dispatchEvent(new Event('resize'));},180);});orientationCheck();
+const hasTouch=navigator.maxTouchPoints>0||('ontouchstart' in window)||matchMedia('(pointer:coarse)').matches||matchMedia('(hover:none)').matches;if(hasTouch){document.documentElement.classList.add('touch-ui');document.body.classList.add('touch-ui');}const ua=navigator.userAgent;const isPhone=(/Android.*Mobile|iPhone|iPod/i.test(ua)&&hasTouch);const orient=document.getElementById('orientation');function orientationCheck(){const w=window.innerWidth||document.documentElement.clientWidth,h=window.innerHeight||document.documentElement.clientHeight;const landscape=w>=h;document.documentElement.classList.toggle('game-landscape',landscape);document.documentElement.classList.toggle('game-portrait',!landscape);if(isPhone&&!landscape){orient.style.display='flex';}else{orient.style.display='none';}}document.getElementById('rotateNow').addEventListener('click',async()=>{try{if(!document.fullscreenElement&&document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();if(screen.orientation&&screen.orientation.lock)await screen.orientation.lock('landscape');}catch(e){document.getElementById('info').textContent='Rotate your phone sideways to enter landscape gameplay.';}setTimeout(()=>{orientationCheck();if(window.dispatchEvent)dispatchEvent(new Event('resize'));},180);});orientationCheck();
 </script></body></html>
