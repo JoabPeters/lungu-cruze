@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#101820">
+<title>Lungu Cruze — Foundation Lab</title>
+<style>
+:root{color-scheme:dark;font-family:Arial,sans-serif}*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101820;color:#f4f6f8;touch-action:none}
+#view{position:fixed;inset:0}canvas{display:block;width:100%;height:100%}
+.panel{position:fixed;z-index:3;background:#101820e8;border:1px solid #ffffff24;border-radius:12px;padding:12px;backdrop-filter:blur(8px)}
+#top{top:10px;left:10px;right:10px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+#brand{font-weight:800;letter-spacing:2px;color:#f4c542}#status{font-size:12px;color:#cbd5e1}
+#tools{top:65px;left:10px;width:min(285px,calc(100vw - 20px));max-height:58vh;overflow:auto}
+h2{font-size:14px;margin:0 0 8px}p{font-size:12px;line-height:1.45;color:#cbd5e1;margin:6px 0 10px}
+.slot{border-top:1px solid #ffffff20;padding-top:9px;margin-top:9px}.slot label{display:block;font-size:12px;font-weight:bold;margin-bottom:5px}
+input[type=file],select,button{max-width:100%;font-size:13px;color:#fff;background:#263544;border:1px solid #ffffff30;border-radius:7px;padding:8px}
+button{cursor:pointer}button:active{transform:scale(.98)}.actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+#bottom{right:10px;bottom:10px;font-size:11px;color:#dbe4ee;max-width:220px}
+#joystick{position:fixed;z-index:4;left:22px;bottom:24px;width:116px;height:116px;border-radius:50%;background:#ffffff20;border:1px solid #ffffff55;display:none;touch-action:none}
+#stick{position:absolute;left:37px;top:37px;width:40px;height:40px;border-radius:50%;background:#f4c542dd}
+#zoom{position:fixed;z-index:4;right:16px;bottom:24px;display:flex;flex-direction:column;gap:8px}
+#zoom button{width:44px;height:44px;font-size:20px;background:#101820dd}
+#hint{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);font-size:11px;background:#101820bb;padding:7px 10px;border-radius:8px;text-align:center;white-space:nowrap}
+@media(max-width:650px){#tools{top:auto;bottom:155px;max-height:36vh;width:min(245px,calc(100vw - 20px));font-size:12px}#joystick{display:block}#hint{bottom:145px;max-width:45vw;white-space:normal;left:auto;right:10px;transform:none}}
+</style>
+</head>
+<body>
+<div id="view"></div>
+<div id="top" class="panel"><div id="brand">LUNGU CRUZE · FOUNDATION LAB</div><div id="status">Starting WebGL1 test…</div></div>
+<section id="tools" class="panel">
+<h2>3D asset test bench</h2>
+<p>Load your own legally licensed GLB/GLTF models from your device. Files stay in this browser session; nothing is uploaded. Until models are loaded, simple placeholders show the scale and camera.</p>
+<div class="slot"><label for="character">Character model (.glb/.gltf)</label><input id="character" type="file" accept=".glb,.gltf,model/gltf-binary,model/gltf+json"></div>
+<div class="slot"><label for="building">Building model (.glb/.gltf)</label><input id="building" type="file" accept=".glb,.gltf,model/gltf-binary,model/gltf+json"></div>
+<div class="slot"><label for="vehicle">Vehicle model (.glb/.gltf)</label><input id="vehicle" type="file" accept=".glb,.gltf,model/gltf-binary,model/gltf+json"></div>
+<div class="slot"><label for="quality">Graphics profile</label><select id="quality"><option value="low">Low — mobile baseline</option><option value="medium">Medium</option><option value="high">High — stronger devices</option></select>
+<div class="actions"><button id="reset">Reset view</button><button id="clear">Clear imported models</button></div></div>
+<p id="result" aria-live="polite">No models loaded yet.</p>
+</section>
+<div id="joystick"><div id="stick"></div></div>
+<div id="zoom"><button id="plus" aria-label="Zoom in">+</button><button id="minus" aria-label="Zoom out">−</button></div>
+<div id="hint">Drag to orbit · wheel or pinch to zoom · WASD / joystick to move</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script>
+(function(){
+const status=document.getElementById('status'),result=document.getElementById('result'),view=document.getElementById('view');
+if(!window.THREE){status.textContent='Three.js failed to load — check internet connection';return;}
+const T=THREE,scene=new T.Scene();scene.background=new T.Color(0x9bb7c5);scene.fog=new T.Fog(0x9bb7c5,35,110);
+const camera=new T.PerspectiveCamera(58,innerWidth/innerHeight,.1,180);
+let renderer;
+try{renderer=new T.WebGLRenderer({antialias:false,alpha:false,powerPreference:'low-power'});}
+catch(e){status.textContent='WebGL unavailable: '+e.message;return;}
+renderer.setPixelRatio(Math.min(devicePixelRatio||1,1));renderer.setSize(innerWidth,innerHeight);view.appendChild(renderer.domElement);
+renderer.outputEncoding=T.sRGBEncoding;
+scene.add(new T.HemisphereLight(0xffffff,0x52606a,1.2));
+const sun=new T.DirectionalLight(0xffffff,.85);sun.position.set(-8,16,10);scene.add(sun);
+const mat=c=>new T.MeshLambertMaterial({color:c});
+const ground=new T.Mesh(new T.PlaneGeometry(120,120),mat(0x66766c));ground.rotation.x=-Math.PI/2;ground.position.y=-.03;scene.add(ground);
+const grid=new T.GridHelper(100,50,0x344b45,0x82918a);grid.position.y=.01;scene.add(grid);
+function box(w,h,d,c,x,y,z){const m=new T.Mesh(new T.BoxGeometry(w,h,d),mat(c));m.position.set(x,y,z);scene.add(m);return m;}
+function sphere(r,c,x,y,z){const m=new T.Mesh(new T.SphereGeometry(r,12,10),mat(c));m.position.set(x,y,z);scene.add(m);return m;}
+const placeholders=[];
+const person=new T.Group();person.add(box(.7,1,.35,0xc66b32,0,1.45,0));person.add(sphere(.23,0x75462d,0,2.1,0));person.add(box(.25,.85,.25,0x202c40,-.2,.45,0));person.add(box(.25,.85,.25,0x202c40,.2,.45,0));scene.add(person);placeholders.push(person);
+const building=new T.Group();building.add(box(7,5,5,0xbba98e,0,2.5,-8));building.add(box(2,2.2,.12,0x334b5a,0,1.5,-5.45));for(let x of [-2.3,2.3])for(let y of [1.8,3.5])building.add(box(1.1,1,.1,0x476c7c,x,y,-5.43));scene.add(building);placeholders.push(building);
+const car=new T.Group();car.add(box(2,0.75,3.6,0x1d607d,0,.7,4));car.add(box(1.65,.65,1.7,0x263b4b,0,1.3,3.7));for(let x of [-1,1])for(let z of [2.8,5.2]){const w=new T.Mesh(new T.CylinderGeometry(.38,.38,.22,12),mat(0x15191c));w.rotation.z=Math.PI/2;w.position.set(x,.4,z);car.add(w);}scene.add(car);placeholders.push(car);
+let yaw=.45,pitch=.25,distance=13,target=new T.Vector3(0,1.2,0),keys={},moving={x:0,z:0},activePointers=new Map(),lastPinch=0,drag=null;
+function cameraUpdate(){pitch=Math.max(-.05,Math.min(.85,pitch));distance=Math.max(3.5,Math.min(28,distance));camera.position.set(target.x+Math.sin(yaw)*Math.cos(pitch)*distance,target.y+Math.sin(pitch)*distance,target.z+Math.cos(yaw)*Math.cos(pitch)*distance);camera.lookAt(target);}
+cameraUpdate();
+function zoom(delta){distance=Math.max(3.5,Math.min(28,distance+delta));cameraUpdate();}
+renderer.domElement.addEventListener('wheel',e=>{e.preventDefault();zoom(e.deltaY>0?1:-1);},{passive:false});
+renderer.domElement.addEventListener('pointerdown',e=>{renderer.domElement.setPointerCapture(e.pointerId);activePointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(activePointers.size===1)drag={x:e.clientX,y:e.clientY};});
+renderer.domElement.addEventListener('pointermove',e=>{if(!activePointers.has(e.pointerId))return;const prev=activePointers.get(e.pointerId);activePointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(activePointers.size>=2){const pts=[...activePointers.values()];const d=Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y);if(lastPinch)zoom((lastPinch-d)*.035);lastPinch=d;drag=null;}else if(drag){yaw-=(e.clientX-drag.x)*.006;pitch+=(e.clientY-drag.y)*.004;drag={x:e.clientX,y:e.clientY};cameraUpdate();}});
+function endPointer(e){activePointers.delete(e.pointerId);if(activePointers.size<2)lastPinch=0;if(!activePointers.size)drag=null;}
+renderer.domElement.addEventListener('pointerup',endPointer);renderer.domElement.addEventListener('pointercancel',endPointer);
+document.getElementById('plus').onclick=()=>zoom(-1);document.getElementById('minus').onclick=()=>zoom(1);
+document.getElementById('reset').onclick=()=>{yaw=.45;pitch=.25;distance=13;target.set(0,1.2,0);cameraUpdate();};
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;});addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false;});
+const joy=document.getElementById('joystick'),stick=document.getElementById('stick');let joyId=null;
+joy.addEventListener('pointerdown',e=>{joyId=e.pointerId;joy.setPointerCapture(joyId);joyMove(e);});
+joy.addEventListener('pointermove',e=>{if(e.pointerId===joyId)joyMove(e);});
+function joyMove(e){const r=joy.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,dx=e.clientX-cx,dy=e.clientY-cy,len=Math.min(38,Math.hypot(dx,dy)),a=Math.atan2(dy,dx);moving.x=Math.cos(a)*len/38;moving.z=Math.sin(a)*len/38;stick.style.left=(38+Math.cos(a)*len)+'px';stick.style.top=(38+Math.sin(a)*len)+'px';}
+function joyEnd(){joyId=null;moving.x=moving.z=0;stick.style.left='37px';stick.style.top='37px';}
+joy.addEventListener('pointerup',joyEnd);joy.addEventListener('pointercancel',joyEnd);
+function loadModel(file,slot){if(!file)return;const url=URL.createObjectURL(file);result.textContent='Loading '+file.name+'…';new T.GLTFLoader().load(url,gltf=>{const model=gltf.scene;model.updateMatrixWorld(true);const b=new T.Box3().setFromObject(model),size=b.getSize(new T.Vector3()),center=b.getCenter(new T.Vector3());const max=Math.max(size.x,size.y,size.z)||1;model.scale.setScalar((slot==='character'?2.8:slot==='vehicle'?2.2:6)/max);model.position.sub(center.multiplyScalar(model.scale.x));model.position.y-=b.min.y*model.scale.y;const old=imports[slot];if(old)scene.remove(old);imports[slot]=model;scene.add(model);const ph=slot==='character'?person:slot==='building'?building:car;ph.visible=false;result.textContent=slot+' loaded: '+file.name+' · '+Math.round(file.size/1024)+' KB';URL.revokeObjectURL(url);},undefined,err=>{result.textContent='Could not load '+file.name+'. For .gltf files, include their referenced texture/binary files; a self-contained .glb is easiest.';URL.revokeObjectURL(url);});}
+const imports={};['character','building','vehicle'].forEach(slot=>document.getElementById(slot).addEventListener('change',e=>loadModel(e.target.files[0],slot)));
+document.getElementById('clear').onclick=()=>{for(const k in imports){scene.remove(imports[k]);delete imports[k];}placeholders.forEach(o=>o.visible=true);result.textContent='Imported models cleared; placeholders restored.';};
+document.getElementById('quality').onchange=e=>{const q=e.target.value;renderer.setPixelRatio(q==='low'?Math.min(devicePixelRatio||1,.75):q==='medium'?Math.min(devicePixelRatio||1,1):Math.min(devicePixelRatio||1,1.5));renderer.setSize(innerWidth,innerHeight);sun.intensity=q==='low'?.65:.85;};
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+let last=performance.now(),frames=0,fpsAt=last;
+function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-last)/1000,.05);last=now;const speed=3.2*dt,dx=(keys.d?1:0)-(keys.a?1:0)+moving.x,dz=(keys.s?1:0)-(keys.w?1:0)+moving.z;if(dx||dz){const len=Math.hypot(dx,dz)||1;const wx=(dx*Math.cos(yaw)-dz*Math.sin(yaw))/len,wz=(dx*Math.sin(yaw)+dz*Math.cos(yaw))/len;person.position.x+=wx*speed;person.position.z+=wz*speed;person.rotation.y=Math.atan2(wx,wz);target.x+=(person.position.x-target.x)*.08;target.z+=(person.position.z-target.z)*.08;cameraUpdate();}renderer.render(scene,camera);frames++;if(now-fpsAt>1000){status.textContent='WebGL1 scene running · '+frames+' FPS sample · '+(renderer.capabilities.isWebGL2?'WebGL2':'WebGL1');frames=0;fpsAt=now;}}
+requestAnimationFrame(animate);
+})();
+</script>
+</body></html>
