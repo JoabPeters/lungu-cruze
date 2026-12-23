@@ -6,7 +6,7 @@
 const list=document.querySelector('#results'),summary=document.querySelector('#summary'),details=document.querySelector('#details');
 let passed=0,failed=0;function test(name,fn){const li=document.createElement('li');try{fn();li.className='pass';li.textContent='PASS · '+name;passed++;}catch(e){li.className='fail';li.textContent='FAIL · '+name+' — '+e.message;failed++;details.textContent+=name+': '+e.stack+'\n';}list.append(li);}
 try{
- const C=await import('./collision-world.js');
+ const C=await import('../collision-world.js');
  const world=new C.CollisionWorld();
  test('C01 shared module exposes one collision world',()=>{if(typeof world.sweepCapsule!=='function'||typeof world.sweepSphere!=='function')throw Error('player and camera queries are not both available');});
  test('C02 closed wall blocks player capsule',()=>{world.addBox('wall',{min:{x:1,y:0,z:-2},max:{x:1.4,y:3,z:2}});const r=world.sweepCapsule({position:{x:0,y:0,z:0},radius:.35,height:1.8},{x:2,y:0,z:0});if(r.position.x>0.66)throw Error('capsule crossed wall: '+r.position.x);});
