@@ -40,6 +40,7 @@ export class CollisionWorld{
   else surface.type='flat';
   this.surfaces.set(surface.id,surface);return surface;
  }
+ addRamp(r){return this.addSurface({...r,type:'ramp'});}
  removeSurface(id){return this.surfaces.delete(id);}
  findSupport(footprint,previousY,maxStepUp=.45,maxDrop=1.0){
   const x=Number(footprint.x),z=Number(footprint.z),r=Math.max(0,Number(footprint.radius)||0);
