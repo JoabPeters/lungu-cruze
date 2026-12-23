@@ -14,7 +14,7 @@ function rayAabb(origin,delta,min,max){
   if(Math.abs(d)<EPS){if(o<min[axis]||o>max[axis])return null;continue;}
   let t1=(min[axis]-o)/d,t2=(max[axis]-o)/d,sign=-Math.sign(d);
   if(t1>t2){const q=t1;t1=t2;t2=q;}
-  if(t1>enter){enter=t1;normal={x:0,y:0,z:0};normal[axis]=sign;}
+  if(t1>=enter-EPS){enter=Math.max(enter,t1);normal={x:0,y:0,z:0};normal[axis]=sign;}
   exit=Math.min(exit,t2);if(enter-exit>EPS)return null;
  }
  if(enter<0||enter>1)return null;
