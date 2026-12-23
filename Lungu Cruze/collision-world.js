@@ -45,7 +45,7 @@ export class CollisionWorld{
   const x=Number(footprint.x),z=Number(footprint.z),r=Math.max(0,Number(footprint.radius)||0);
   const candidates=[];
   for(const s of this.surfaces.values()){
-   if(x-r<s.minX-EPS||x+r>s.maxX+EPS||z-r<s.minZ-EPS||z+r>s.maxZ+EPS)continue;
+   if(x<s.minX-EPS||x>s.maxX+EPS||z<s.minZ-EPS||z>s.maxZ+EPS)continue;
    let y=s.y;
    if(s.type==='ramp'){const span=s.axis==='x'?s.maxX-s.minX:s.maxZ-s.minZ;const at=s.axis==='x'?x-s.minX:z-s.minZ;y=s.startY+(s.endY-s.startY)*clamp(at/Math.max(EPS,span),0,1);}
    if(y<=previousY+maxStepUp+EPS&&y>=previousY-maxDrop-EPS)candidates.push({id:s.id,y,type:s.type});
@@ -61,7 +61,7 @@ export class CollisionWorld{
    let nearest=null;
    for(const b of this.solids.values()){
     if(!b.enabled||(filter.layer&&b.layer!==filter.layer))continue;
-    const expanded=expandedBox(b,radius,height,0);
+    const expanded=expandedBox(b,radius,0,height);
     const hit=rayAabb(current,remaining,expanded.min,expanded.max);
     if(hit&&(!nearest||hit.t<nearest.t))nearest={...hit,id:b.id};
    }
