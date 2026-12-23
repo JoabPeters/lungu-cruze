@@ -8,6 +8,11 @@ const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const overlaps=(a,b)=>a.min.x<=b.max.x&&a.max.x>=b.min.x&&a.min.y<=b.max.y&&a.max.y>=b.min.y&&a.min.z<=b.max.z&&a.max.z>=b.min.z;
 
 function rayAabb(origin,delta,min,max){
+ if(origin.x>=min.x-EPS&&origin.x<=max.x+EPS&&origin.y>=min.y-EPS&&origin.y<=max.y+EPS&&origin.z>=min.z-EPS&&origin.z<=max.z+EPS){
+  const faces=[['x',origin.x-min.x,-1],['x',max.x-origin.x,1],['y',origin.y-min.y,-1],['y',max.y-origin.y,1],['z',origin.z-min.z,-1],['z',max.z-origin.z,1]].sort((a,b)=>a[1]-b[1]);
+  const n={x:0,y:0,z:0};n[faces[0][0]]=faces[0][2];const into=delta.x*n.x+delta.y*n.y+delta.z*n.z;
+  return into < -EPS ? {t:0,normal:n} : null;
+ }
  let enter=0,exit=1,normal={x:0,y:0,z:0};
  for(const axis of ['x','y','z']){
   const d=delta[axis],o=origin[axis];
