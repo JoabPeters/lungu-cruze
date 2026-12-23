@@ -18,6 +18,8 @@ try{
  test('C08 lift boarding accepts aligned open doors',()=>{if(C.canBoardLift({playerFloor:3,carFloor:3,landingDoorOpen:true,carDoorOpen:true})!==true)throw Error('valid boarding rejected');});
  test('C09 reverse input does not trigger auto-recentre',()=>{if(C.shouldAutoRecentre({forward:0,reverse:1,strafe:0,manualLook:false})!==false)throw Error('reverse movement triggered camera recentre');});
  test('C10 forward movement may trigger auto-recentre',()=>{if(C.shouldAutoRecentre({forward:1,reverse:0,strafe:0,manualLook:false})!==true)throw Error('forward recentre disabled');});
+ test('C11 wall sliding preserves tangential movement',()=>{const w=new C.CollisionWorld();w.addBox('wall',{min:{x:1,y:0,z:-2},max:{x:1.4,y:3,z:2}});const r=w.sweepCapsule({position:{x:.65,y:0,z:0},radius:.35,height:1.8},{x:.5,y:0,z:1});if(r.position.x>.66||r.position.z<.9)throw Error('slide failed: '+JSON.stringify(r.position));});
+ test('C12 moving lift collider updates its world position',()=>{const w=new C.CollisionWorld();w.addBox('car-wall',{min:{x:1,y:0,z:-1},max:{x:1.2,y:2,z:1}});w.updateBox('car-wall',{min:{x:1,y:3,z:-1},max:{x:1.2,y:5,z:1}});const p=w.sweepSphere({x:0,y:4,z:0},{x:2,y:4,z:0},.2);if(p.x>.81)throw Error('dynamic collider not respected');});
 }catch(e){failed++;summary.className='fail';details.textContent='BOOT FAILURE: '+e.stack;}
 summary.textContent=passed+' passed · '+failed+' failed';summary.className=failed?'fail':'pass';document.documentElement.dataset.testStatus=failed?'failed':'passed';
 </script></body></html>
